@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Triage · Support triage copilot</title>
+    <style>
+      :root {
+        --bg: #f5f6f8; --surface: #fff; --text: #1b1f24; --muted: #59616b; --line: #d9dde3;
+        --accent: #2352c4; --accent-dark: #1b419c;
+        --green: #1a7245; --amber: #8f5500; --red: #b3261e;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: var(--text); background: var(--bg); }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 0 1rem; }
+      :focus-visible { outline: 3px solid #8fb0ff; outline-offset: 2px; }
+
+      header { background: var(--surface); border-bottom: 1px solid var(--line); }
+      header .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 1.5rem; }
+      .brand { font-weight: 600; padding: 0.75rem 0; }
+      nav { display: flex; gap: 1.25rem; }
+      nav a { padding: 0.75rem 0.15rem; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+      nav a:hover { color: var(--text); }
+      nav a[aria-current] { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
+      .count { display: inline-block; min-width: 1.5rem; padding: 0 0.4rem; border-radius: 999px; background: #e8ebf0; color: var(--text); font-size: 0.8rem; font-weight: 600; text-align: center; }
+
+      main.wrap { padding-top: 1.75rem; padding-bottom: 3rem; }
+      h1 { font-size: 1.5rem; margin: 0; }
+      h1:focus { outline: none; }
+      h2 { font-size: 1.1rem; margin: 0 0 0.35rem; }
+      p { margin: 0.5rem 0; }
+      .intro { color: var(--muted); margin: 0.25rem 0 1.25rem; }
+      .muted { color: var(--muted); font-size: 0.9rem; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; margin-top: 1rem; overflow-wrap: anywhere; }
+
+      .field-label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+      textarea { display: block; width: 100%; min-height: 7rem; padding: 0.7rem; font: inherit; color: inherit; border: 1px solid #8a929d; border-radius: 6px; resize: vertical; }
+      .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+      button { font: inherit; font-weight: 600; min-height: 44px; padding: 0.5rem 1.1rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+      button:hover:not(:disabled) { background: var(--accent-dark); }
+      button.secondary { background: var(--surface); color: var(--text); border-color: #8a929d; }
+      button.secondary:hover:not(:disabled) { background: #eef0f4; }
+      button:disabled { opacity: 0.55; cursor: not-allowed; }
+      details { margin-top: 1rem; color: var(--muted); font-size: 0.9rem; }
+      details label { display: block; padding: 0.35rem 0; }
+      summary { cursor: pointer; }
+      #test-active { color: var(--amber); font-weight: 600; }
+
+      .badge { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px; font-weight: 600; font-size: 0.85rem; color: #fff; background: var(--muted); margin-right: 0.35rem; }
+      .recommend { background: var(--green); }
+      .needs_info { background: var(--amber); }
+      .escalate { background: var(--red); }
+      .outline { background: none; color: var(--amber); border: 1px solid var(--amber); }
+      .action { margin: 1rem 0; padding: 0.75rem 1rem; background: #eef3ff; border-left: 4px solid var(--accent); border-radius: 0 6px 6px 0; }
+      .action p { margin: 0.1rem 0 0; font-size: 1.08rem; }
+      .label { font-weight: 600; font-size: 0.9rem; }
+      .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 1rem 0 0; font-size: 0.9rem; }
+      .facts dt { color: var(--muted); }
+      .facts dd { margin: 0; }
+      .notice { margin-top: 1rem; }
+      .notice.success { color: var(--green); font-weight: 600; }
+      .notice a { margin-left: 0.35rem; color: var(--accent); }
+      .empty { text-align: center; padding: 2.5rem 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <span class="brand">Support triage copilot</span>
+        <nav aria-label="Main">
+          <a href="#triage">Triage</a>
+          <a href="#tracker">Tracker <span class="count" id="tracker-count" aria-label="approved tickets">–</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section id="view-triage">
+        <h1 tabindex="-1">Triage a ticket</h1>
+        <p class="intro">Paste a customer ticket to get a suggested next step.</p>
+        <form id="form" class="card" style="margin-top: 0">
+          <label class="field-label" for="ticket">Customer ticket</label>
+          <textarea id="ticket" placeholder="Example: My CSV upload fails with IMPORT_101." required></textarea>
+          <div class="actions">
+            <button id="submit" type="submit">Triage ticket</button>
+            <button id="clear" type="button" class="secondary" hidden>Clear</button>
+          </div>
+          <details>
+            <summary>Test options <span id="test-active"></span></summary>
+            <label><input type="checkbox" id="baseline" /> Baseline: answer without the support documents</label>
+            <label><input type="checkbox" id="simulate-timeout" /> Simulate an account lookup timeout</label>
+          </details>
+        </form>
+        <div id="output" aria-live="polite"></div>
+      </section>
+
+      <section id="view-tracker" hidden>
+        <h1 tabindex="-1">Tracker</h1>
+        <p class="intro">Follow-up tickets you have approved, newest first.</p>
+        <div id="tickets"></div>
+      </section>
+    </main>
+
+    <script>
+      // The page shows only what the support engineer acts on. Retrieved sections,
+      // timings and lookup details are still in the /api/triage response.
+      const byId = (id) => document.getElementById(id);
+      const output = byId("output");
+      const button = byId("submit");
+      const STATUS_LABELS = { recommend: "Recommend", needs_info: "Needs info", escalate: "Escalate" };
+
+      // Build elements with textContent only, so ticket or model text can never run as HTML.
+      function el(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      // Supporting details as label/value pairs. Unknown values are left out.
+      function facts(pairs) {
+        const list = el("dl", undefined, "facts");
+        for (const [label, value] of pairs) if (value) list.append(el("dt", label), el("dd", value));
+        return list;
+      }
+
+      const evidence = (ids) => (ids.length ? ids.join(", ") : "None");
+
+      function accountText(lookup) {
+        if (!lookup) return "";
+        if (lookup.outcome === "not_found") return `${lookup.account_id}: not found`;
+        if (!lookup.account) return `${lookup.account_id}: lookup unavailable`;
+        const plan = lookup.account.plan.charAt(0).toUpperCase() + lookup.account.plan.slice(1);
+        return `${lookup.account_id}: ${plan} plan, scheduled exports ${lookup.account.scheduled_exports_enabled ? "on" : "off"}`;
+      }
+
+      // ---- Two views, switched by the address (#triage / #tracker), so the
+      // Back button works and a triage result is still there on return.
+      function showView(moveFocus) {
+        const tracker = location.hash === "#tracker";
+        byId("view-triage").hidden = tracker;
+        byId("view-tracker").hidden = !tracker;
+        document.title = `${tracker ? "Tracker" : "Triage"} · Support triage copilot`;
+        for (const link of document.querySelectorAll("nav a")) {
+          if (link.hash === (tracker ? "#tracker" : "#triage")) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        }
+        if (tracker) loadTracker();
+        if (moveFocus) {
+          scrollTo(0, 0);
+          byId(tracker ? "view-tracker" : "view-triage").querySelector("h1").focus();
+        }
+      }
+
+      // ---- Tracker view
+      async function loadTracker() {
+        const box = byId("tickets");
+        try {
+          const response = await fetch("/api/tracker");
+          if (!response.ok) throw new Error("tracker request failed");
+          const data = await response.json();
+          byId("tracker-count").textContent = data.count;
+          box.replaceChildren();
+          if (data.tickets.length === 0) {
+            const empty = el("div", undefined, "card empty");
+            const link = el("a", "Triage a ticket");
+            link.href = "#triage";
+            empty.append(el("h2", "No tickets yet"), el("p", "When you approve a follow-up draft, its ticket appears here.", "muted"), link);
+            box.append(empty);
+          }
+          const newestFirst = [...data.tickets].sort((a, b) => b.ticket_id.localeCompare(a.ticket_id, undefined, { numeric: true }));
+          for (const t of newestFirst) {
+            const item = el("article", undefined, "card");
+            item.append(el("span", t.ticket_id, "muted"), el("h2", t.title), el("p", t.summary));
+            item.append(facts([["Account", t.account_id || "Unknown"], ["Job", t.job_id], ["Reason", t.reason], ["Evidence", evidence(t.evidence_ids)], ["Approved", new Date(t.approved_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })]]));
+            box.append(item);
+          }
+        } catch {
+          const card = el("div", undefined, "card empty");
+          const retry = el("button", "Try again", "secondary");
+          retry.addEventListener("click", loadTracker);
+          card.append(el("p", "Could not load the tracker."), retry);
+          box.replaceChildren(card);
+        }
+      }
+
+      // ---- Triage view
+      // The proposed follow-up ticket and the operator's Approve / Reject buttons.
+      // The buttons send only the draft ID; the server uses the stored draft.
+      function draftCard(draft) {
+        const card = el("section", undefined, "card");
+        card.append(el("p", "Follow-up ticket draft · needs your approval", "muted"), el("h2", draft.title), el("p", draft.summary));
+        card.append(facts([["Account", draft.account_id || "Unknown"], ["Job", draft.job_id], ["Reason", draft.reason], ["Evidence", evidence(draft.evidence_ids)]]));
+
+        const approve = el("button", "Approve and create ticket");
+        const reject = el("button", "Reject", "secondary");
+        const buttons = el("div", undefined, "actions");
+        buttons.append(approve, reject);
+        const notice = el("p", "", "notice");
+        notice.setAttribute("role", "status");
+        card.append(buttons, notice);
+
+        let status = draft.status;
+        const lock = () => {
+          // An approved draft can be approved again; the server refuses the duplicate.
+          reject.disabled = status !== "pending";
+          approve.disabled = status === "rejected";
+        };
+        const say = (text, approved) => {
+          notice.className = approved ? "notice success" : "notice";
+          notice.textContent = text;
+          if (approved) {
+            const link = el("a", "View in tracker");
+            link.href = "#tracker";
+            notice.append(" ", link);
+          }
+        };
+        lock();
+        if (status !== "pending") say(`This draft was already ${status}.`, status === "approved");
+
+        async function decide(action) {
+          approve.disabled = reject.disabled = true;
+          try {
+            const response = await fetch(`/api/drafts/${encodeURIComponent(draft.draft_id)}/${action}`, { method: "POST" });
+            const result = await response.json();
+            const ticketId = result.ticket && result.ticket.ticket_id;
+            const text = {
+              created: `Ticket ${ticketId} created.`,
+              already_approved: `Already approved as ${ticketId}. No duplicate created.`,
+              rejected: action === "reject" ? "Draft rejected. No ticket created." : "Already rejected, so it cannot be approved.",
+              already_rejected: "Already rejected.",
+              approved: "Already approved, so it cannot be rejected.",
+              not_found: "Draft not found. Triage the ticket again.",
+            }[result.outcome];
+            if (!text) throw new Error("unexpected response");
+            status = ["created", "already_approved", "approved"].includes(result.outcome) ? "approved" : "rejected";
+            say(text, status === "approved");
+            if (result.tracker_count !== undefined) byId("tracker-count").textContent = result.tracker_count;
+          } catch {
+            say("That did not go through. Try again.", false);
+          }
+          lock();
+        }
+        approve.addEventListener("click", () => decide("approve"));
+        reject.addEventListener("click", () => decide("reject"));
+        return card;
+      }
+
+      function render(data) {
+        const card = el("section", undefined, "card");
+        output.replaceChildren(card);
+
+        if (!data.ok) {
+          const message = typeof data.error === "string" ? data.error : data.error && data.error.message;
+          card.append(el("span", "No result", "badge"), el("p", message || "Request failed."), el("p", "Your ticket text is still in the box above.", "muted"));
+          return;
+        }
+
+        const r = data.result;
+        card.append(el("span", STATUS_LABELS[r.status], "badge " + r.status));
+        if (data.variant === "baseline") card.append(el("span", "Baseline", "badge outline"));
+        card.append(el("p", r.summary));
+        for (const [label, text] of [["Ask the customer", r.question], ["Next step", r.next_action]]) {
+          if (!text) continue;
+          const block = el("div", undefined, "action");
+          block.append(el("span", label, "label"), el("p", text));
+          card.append(block);
+        }
+        // An escalation shows its evidence once, on the draft.
+        card.append(facts([["Account", accountText(data.account_lookup)], ["Evidence", data.draft ? "" : evidence(r.evidence_ids)]]));
+        if (data.draft) output.append(draftCard(data.draft));
+      }
+
+      const updateClear = () => { byId("clear").hidden = !byId("ticket").value && !output.childElementCount; };
+
+      byId("form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        // Clear stays off while a request runs, so a late answer cannot land on an emptied form.
+        button.disabled = byId("clear").disabled = true;
+        button.textContent = "Triaging…";
+        output.replaceChildren(el("p", "Checking the support documents. This usually takes a few seconds.", "card muted"));
+        if (byId("baseline").checked) output.firstChild.textContent = "Answering without the support documents.";
+        try {
+          const response = await fetch("/api/triage", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ticket: byId("ticket").value,
+              variant: byId("baseline").checked ? "baseline" : "rag",
+              simulateLookupTimeout: byId("simulate-timeout").checked,
+            }),
+          });
+          render(await response.json());
+        } catch {
+          render({ ok: false, error: "Could not reach the server. Check that it is running, then try again." });
+        } finally {
+          button.disabled = byId("clear").disabled = false;
+          button.textContent = "Triage ticket";
+          updateClear();
+        }
+      });
+
+      byId("ticket").addEventListener("input", updateClear);
+      byId("clear").addEventListener("click", () => {
+        byId("ticket").value = "";
+        output.replaceChildren();
+        updateClear();
+        byId("ticket").focus();
+      });
+
+      // Keep an active test switch visible even when the options are collapsed.
+      function showActiveTests() {
+        const active = [byId("baseline").checked && "baseline", byId("simulate-timeout").checked && "lookup timeout"].filter(Boolean);
+        byId("test-active").textContent = active.length ? `(on: ${active.join(", ")})` : "";
+      }
+      byId("baseline").addEventListener("change", showActiveTests);
+      byId("simulate-timeout").addEventListener("change", showActiveTests);
+
+      addEventListener("hashchange", () => showView(true));
+      showActiveTests();
+      updateClear();
+      showView(false);
+      if (location.hash !== "#tracker") loadTracker(); // for the count in the menu
+    </script>
+  </body>
+</html>
